@@ -16,6 +16,7 @@ from apple_sync.calendar import AppleCalendarSync
 from apple_sync.reminders import AppleReminderSync
 from apple_sync.bridge import AppleCalendarBridge
 from apple_sync.direct import DirectApple
+from apple_sync.group_scan_claims import mark_interrupted_scans
 
 
 class Peer:
@@ -40,6 +41,7 @@ class AppleWorker:
         self.peer = peer
         self.bridge = None if self.verification_no_apple else bridge or AppleCalendarBridge()
         self.managers = {}
+        self.sync_lock = None
 
     def direct(self, action, kind=None, args=None, allowed=None, operation_id=None, plan=None):
         if self.verification_no_apple:
@@ -62,6 +64,16 @@ class AppleWorker:
             return True
         if self.managers:
             return True
+        if os.name == 'posix' and self.sync_lock is None:
+            import fcntl
+            lock = (self.root / '.sync-worker.lock').open('a')
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as error:
+                lock.close()
+                raise RuntimeError('无法独占 Apple 同步目录，请检查是否还有其他实例运行。') from error
+            # Retain ownership until process exit, including while watch threads stop.
+            self.sync_lock = lock
         for kind, filename, cls, port, domain in (
             ('calendar', 'apple-calendar.sqlite3', AppleCalendarSync, 'calendar_port', 'calendar'),
             ('reminders', 'apple-reminders.sqlite3', AppleReminderSync, 'todo_port', 'tasks'),
@@ -77,6 +89,8 @@ class AppleWorker:
                         target.unlink(missing_ok=True)
                         raise
             manager = cls(bridge=self.bridge, db_path=target, **{port: Peer(domain, self.peer)})
+            if self.sync_lock is not None:
+                mark_interrupted_scans(manager, kind)
             manager.continue_approved_delete = lambda operation_id, kind=kind: self._continue_approved_delete(kind, operation_id)
             manager.finish_approved_delete = lambda plan, kind=kind: self._continue_approved_delete(kind,plan['operation_id'],finish_plan=plan)
             self.managers[kind] = manager

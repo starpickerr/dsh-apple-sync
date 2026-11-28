@@ -3,13 +3,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'python'))
 from apple_sync import group_scan_claims as claims
 from apple_sync.metadata import metadata
 from apple_sync.reminders import AppleReminderSync, _hash
 from apple_sync.sync_recovery import check_scan, recover_receipts
+from worker import AppleWorker
 
 
 class ReminderScanReview(unittest.TestCase):
@@ -94,6 +95,25 @@ class ReminderScanReview(unittest.TestCase):
         self.native['external_id'] = 'other'
         recover_receipts(self.sync, 'reminders')
         self.assertEqual([row['attempt_id'] for row in claims.status(self.sync)], [self.token])
+
+    def test_worker_restart_reconciles_scan_without_releasing_unverified_items(self):
+        with self.sync._connect() as db:
+            db.execute("UPDATE calendar_scan_attempts SET state='scanning' WHERE attempt_id=?", (self.token,))
+        with (patch('worker.AppleReminderSync', return_value=self.sync),
+              patch.object(self.sync, 'prime_bindings'), patch.object(self.sync, 'resume_auto')):
+            root = self.sync.db_path.parent
+            worker = AppleWorker(root, Mock(), bridge=self.sync.bridge)
+            worker.initialize()
+            self.addCleanup(worker.sync_lock.close)
+            self.assertEqual(claims.status(self.sync)[0]['state'], 'uncertain')
+            with self.assertRaisesRegex(RuntimeError, '同步'):
+                AppleWorker(root, Mock(), bridge=self.sync.bridge).initialize()
+            self.native['external_id'] = 'different'
+            recover_receipts(self.sync, 'reminders')
+            self.assertEqual(claims.status(self.sync)[0]['attempt_id'], self.token)
+            self.native['external_id'] = 'external'
+            recover_receipts(self.sync, 'reminders')
+            self.assertFalse(claims.status(self.sync))
 
     def test_only_stale_presend_category_check_can_be_replaced(self):
         from apple_sync import sync_recovery
