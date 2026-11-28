@@ -174,6 +174,22 @@ def uncertain(sync, token):
         db.execute("UPDATE calendar_scan_attempts SET state='uncertain' WHERE attempt_id=? AND state='scanning'", (token,))
 
 
+def mark_interrupted_scans(sync, kind):
+    # Called by the exclusive worker before starting any new scans.
+    with sync._connect() as db:
+        db.execute('BEGIN IMMEDIATE')
+        if not schema(db):
+            return
+        db.execute(
+            "UPDATE calendar_scan_attempts AS a SET state='uncertain' "
+            "WHERE a.state='scanning' AND a.evidence='{}' "
+            "AND EXISTS (SELECT 1 FROM calendar_scan_groups g WHERE g.attempt_id=a.attempt_id "
+            "AND g.group_id=a.group_id AND g.source_id=a.source_id) "
+            "AND ((?='calendar' AND json_type(a.window)='array' AND json_array_length(a.window)=2) "
+            "OR (?='reminders' AND json_extract(a.window,'$.kind')='reminder_scan'))",
+            (kind, kind))
+
+
 def complete(sync, token):
     # No RPC under the SQLite write transaction. Evidence is for manual review,
     # not permission to replay side effects after interruption.
