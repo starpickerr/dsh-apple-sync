@@ -53,7 +53,8 @@ class AppleCalendarBridge:
             return process
 
     def _start_app(self, request):
-        temporary = tempfile.TemporaryDirectory(prefix='alcor-eventkit-')
+        # A long-lived worker may outlive the session directory cached by tempfile.
+        temporary = tempfile.TemporaryDirectory(prefix='alcor-eventkit-', dir='/tmp')
         root = Path(temporary.name)
         incoming, outgoing, errors, pid = [root / name for name in ('request.json', 'response.json', 'stderr', 'pid')]
         control = root / 'watch-control' if request.get('op') in ('watch', 'reminder_watch') else None
