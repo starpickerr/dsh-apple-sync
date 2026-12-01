@@ -144,3 +144,90 @@ class ReminderScanReview(unittest.TestCase):
                 raise RuntimeError('interrupted')
         recover_receipts(self.sync, 'reminders')
         self.assertEqual(claims.status(self.sync)[0]['stage'], 'sending')
+
+
+class CalendarTombstoneReview(unittest.TestCase):
+    def setUp(self):
+        from apple_sync.calendar import AppleCalendarSync
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.owner = Mock()
+        self.owner.apple_operations.return_value = []
+        self.owner.get_category.return_value = {'id': 'category', 'apple': {'apple_id': 'cal', 'source_id': 'account'}}
+        self.locals, self.events = [], []
+        self.owner.list_events.return_value = self.locals
+        inventory = {'successful_calendar_ids': ['cal'], 'events': self.events}
+        reads = {'status': {'authorization': 'full_access'},
+                 'calendars': {'source_ids': ['account'], 'calendars': [{'id': 'cal', 'source_id': 'account'}]},
+                 'events': inventory}
+        self.bridge = Mock()
+        self.bridge.call.side_effect = lambda method, **args: reads[method]
+        self.sync = AppleCalendarSync(self.bridge, Path(folder) / 'calendar.sqlite3', self.owner)
+        with self.sync._connect() as db:
+            db.execute("INSERT INTO category_links VALUES ('cal','category','import',1,'Calendar','Calendar','','now')")
+        for identity in ('active', 'retained', 'gone', 'outside'):
+            day = '2026-01-01' if identity == 'outside' else '2026-12-01'
+            native = {'event_id': identity, 'external_id': 'external-' + identity, 'calendar_id': 'cal',
+                      'start_at': day + 'T10:00:00Z', 'end_at': day + 'T11:00:00Z', 'occurrence_date': day + 'T10:00:00Z',
+                      'all_day': False, 'source_id': 'account', 'title': identity}
+            local = {**native, 'id': identity, 'category_id': 'category',
+                     'apple': {'group_id': 'cal', 'source_id': 'account', 'apple_id': identity}}
+            mapping = self.sync._mapping_from_native(local, native, 'apple')
+            if identity == 'active':
+                self.locals.append(local)
+                self.sync._set('item-metadata:active', [metadata(local), metadata(native, True)])
+            else:
+                mapping['state'] = 'locally_deleted'
+            self.sync._save_map(mapping)
+            if identity in ('active', 'retained'):
+                self.events.append(native)
+        self.token = claims.acquire(self.sync, 'account', 'cal', ['2026-12-01T00:00:00Z', '2026-12-02T00:00:00Z'])
+        claims.claim_items(self.sync, self.token, ['active', 'retained'])
+        claims.uncertain(self.sync, self.token)
+
+    def review(self, revision=None):
+        return check_scan(self.sync, 'calendar', self.token, revision)
+
+    def test_reconcile_preserves_tombstones_and_performs_only_reads(self):
+        before = self.sync._maps()
+        self.assertEqual(self.review()['status'], 'verified')
+        recover_receipts(self.sync, 'calendar')
+        self.assertFalse(claims.status(self.sync))
+        self.assertEqual(self.sync._maps(), before)
+        self.assertIsNone(self.sync._get('item-metadata:retained'))
+        self.assertEqual({call[0] for call in self.owner.method_calls}, {'get_category', 'list_events', 'apple_operations'})
+        self.assertEqual({call.args[0] for call in self.bridge.call.call_args_list}, {'status', 'calendars', 'events'})
+
+    def test_changed_native_receipt_or_baseline_preserves_claim(self):
+        previous = self.review()['revision']
+        self.events[1]['url'] = 'https://example.invalid/new'
+        with self.assertRaisesRegex(ValueError, '重新核对'):
+            self.review(previous)
+        self.sync._set('item-metadata:retained', [{}, metadata(self.events[1], True)])
+        self.events[1]['url'] = ''
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.sync._set('item-metadata:retained', None)
+        self.events[1]['title'] = 'different'
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.assertTrue(claims.status(self.sync))
+
+    def test_missing_unmatched_or_ambiguous_native_keeps_claim(self):
+        retained = self.events.pop()
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.events.append({**retained, 'external_id': 'different'})
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.events[:] = [self.events[0], retained, dict(retained)]
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.events[:] = [self.events[0], retained, {**retained, 'event_id': 'other', 'external_id': 'other'}]
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+
+    def test_pending_write_missing_observation_or_returned_local_keeps_claim(self):
+        self.owner.apple_operations.return_value = [{'local_id': 'gone', 'state': 'sending', 'binding': {}}]
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        self.owner.apple_operations.return_value = []
+        with self.sync._connect() as db:
+            db.execute("UPDATE mappings SET missing_since='observation' WHERE alcor_id='outside'")
+        self.assertEqual(self.review()['status'], 'needs_evidence')
+        with self.sync._connect() as db:
+            db.execute("UPDATE mappings SET missing_since='' WHERE alcor_id='outside'")
+        self.locals.append({**self.locals[0], 'id': 'retained'})
+        self.assertEqual(self.review()['status'], 'needs_evidence')
