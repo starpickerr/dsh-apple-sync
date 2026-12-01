@@ -61,6 +61,7 @@ def _legacy_scan_rows(db, attempt, kind):
 
 
 def _legacy_scan_proof(sync, attempt, target, window, rows, locals_by_id, native_by_id):
+    from apple_sync.calendar import _fingerprint
     from apple_sync.calendar_rebind import _instant
     from apple_sync.metadata import metadata
     link, held, mapped = rows
@@ -70,11 +71,40 @@ def _legacy_scan_proof(sync, attempt, target, window, rows, locals_by_id, native
     verify_category_source(sync.calendar.get_category(link['alcor_id']), link, target)
     lower, upper = map(_instant, window)
     live_ids, checked = set(), {}
+    native_by_external = {}
+    for events in native_by_id.values():
+        for event in events:
+            native_by_external.setdefault(event.get('external_id'), []).append(event)
     for mapping, baseline in mapped:
         identity = mapping['alcor_id']
         local = locals_by_id.get(identity)
         native = [item for item in native_by_id.get(mapping['event_id'], ())
                   if _matches_mapping('calendar', mapping, item)]
+        if mapping['state'] == 'locally_deleted':
+            # Import-only tombstones keep an Apple event without recreating the local copy.
+            if (local is not None or mapping['missing_since'] or mapping['conflict']
+                    or not mapping['event_id'] or not mapping['external_id'] or not mapping['remote_hash']):
+                return None
+            occurrence = _instant(mapping['occurrence_date'])
+            candidates = (*native_by_id.get(mapping['event_id'], ()), *native_by_external.get(mapping['external_id'], ()))
+            same_occurrence = {id(item) for item in candidates
+                               if abs((_instant(item['occurrence_date']) - occurrence).total_seconds()) < 1}
+            if len(native) > 1 or same_occurrence != {id(item) for item in native}:
+                return None
+            apple = native[0] if native else None
+            if apple is None:
+                if identity in held_ids:
+                    return None
+            else:
+                if (id(apple) in live_ids or _fingerprint(apple, remote=True, series=mapping['origin'] == 'alcor') != mapping['remote_hash']
+                        or baseline is not None and (not isinstance(baseline, list) or len(baseline) != 2
+                                                    or baseline[1] != metadata(apple, True))):
+                    return None
+                live_ids.add(id(apple))
+            # Older tombstones have no metadata baseline. Recheck the entire native
+            # observation before releasing the claim, leaving both copies as observed.
+            checked[identity] = [None, apple]
+            continue
         if not native and not lower <= _instant(mapping['occurrence_date']) < upper and identity not in held_ids:
             continue
         if mapping['state'] == 'remote_deleted' and not native and not local and identity not in held_ids:
