@@ -6,7 +6,7 @@
 
 同时启用 Alcor 后，插件设置会提供「Apple 同步」。遇到读取失败时按来源重试，已取得回执的中断操作可自动收尾。双方编辑互不重叠的受支持文本字段时自动合并。同一字段的冲突可比较两侧版本并预览保存结果，旧删除可核对原项目后选择保留。独立查询权限和同步连接分别设置，Alcor 停用后仍能使用独立工具。
 
-开发时将本仓库与 [Alcor](https://github.com/starpickerr/Alcor) 分别检出为相邻的 `dsh-apple-sync/` 与 `Alcor/`，在本仓库运行 `npm ci`、`npm test` 和 `npm pack`。在 macOS 上使用 Swift 与 EventKit，将 arm64 和 x86_64 两种架构打入同一个包。可选 Alcor 适配器复用其业务进程、迁移及确认组件；发布构建使用 CI 固定的 Alcor 提交，生成的包不需要相邻源码。发布到公共 npm 后，新用户可在 DSH「添加插件」中按新包名安装。原来的 `@alcor/apple-sync` 不会自动改名；在同一 Profile 中先停用旧包，不必卸载，再安装新包并核对设置。已有数据目录、Cordis 配置条目标识和系统授权标识保持不变。
+开发时将本仓库与 [Alcor](https://github.com/starpickerr/dsh-alcor-secretary) 分别检出为相邻的 `dsh-apple-sync/` 与 `Alcor/`，在本仓库运行 `npm ci`、`npm test` 和 `npm pack`。在 macOS 上使用 Swift 与 EventKit，将 arm64 和 x86_64 两种架构打入同一个包。可选 Alcor 适配器复用其业务进程、迁移及确认组件；发布构建使用 CI 固定的 Alcor 提交，生成的包不需要相邻源码。发布到公共 npm 后，新用户可在 DSH「添加插件」中按新包名安装。原来的 `@alcor/apple-sync` 不会自动改名；在同一 Profile 中先停用旧包，不必卸载，再安装新包并核对设置。已有数据目录、Cordis 配置条目标识和系统授权标识保持不变。
 
 此前迁移记录：本机迁入独立 DSH 原生插件 `@alcor/apple-sync@0.1.17`，与 `@alcor/secretary@0.1.60` 配合。真实账号的系统授权和删除未在这次迁移中测试。此前版本支持官方 DSH 0.2.2-alpha.3 / 0.2.2-rc.1、macOS 和公开 EventKit。安装、查看状态不请求 Apple 权限；首次点击同步由独立的 Alcor Apple Sync.app 请求完整访问，不修改官方 DSH 的签名。helper 使用新身份 `com.starpickerr.alcor.calendarbridge`，不继承或迁移旧 Stella helper 的系统授权；出现新的日历或提醒事项授权提示时，由用户确认。旧 helper 和回滚包保留。
 

@@ -20,7 +20,7 @@ jobs:
           path: dsh-apple-sync
       - uses: actions/checkout@v7
         with:
-          repository: starpickerr/Alcor
+          repository: starpickerr/dsh-alcor-secretary
           ref: 0b2e277fd9c980829e2421a635dae1a6995c8875
           path: Alcor
           persist-credentials: false
