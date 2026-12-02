@@ -1,8 +1,12 @@
 {
-  "name": "@alcor/apple-sync",
-  "version": "0.2.12",
+  "name": "@starpickerr/dsh-apple-sync",
+  "version": "0.2.13",
   "description": "Apple 日历与提醒事项：在 DSH 对话中查询和操作，可选连接 Alcor 同步。",
   "type": "module",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "license": "MIT",
   "os": [
     "darwin"

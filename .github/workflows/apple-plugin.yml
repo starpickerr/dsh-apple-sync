@@ -35,9 +35,20 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - name: Build and package
-        run: DEVELOPER_DIR="$(xcode-select -p)" npm pack
+        run: |
+          DEVELOPER_DIR="$(xcode-select -p)" npm pack
+          unpacked=$(mktemp -d)
+          tar -xzf starpickerr-dsh-apple-sync-*.tgz -C "$unpacked"
+          app="$unpacked/package/python/apple_sync/Alcor Apple Sync.app"
+          confirm="$unpacked/package/native/AlcorConfirm"
+          for binary in "$app/Contents/MacOS/AlcorCalendarBridge" "$confirm"; do
+            archs=$(lipo -archs "$binary")
+            [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]]
+          done
+          codesign --verify --strict "$app"
+          codesign --verify --strict "$confirm"
       - uses: actions/upload-artifact@v7
         with:
           name: apple-plugin-mac
-          path: dsh-apple-sync/alcor-apple-sync-*.tgz
+          path: dsh-apple-sync/starpickerr-dsh-apple-sync-*.tgz
           if-no-files-found: error

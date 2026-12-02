@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Button, Checkbox, Switch, IconChecklistOutlineRegular, IconClockOutlineRegular, IconRefreshOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { name as bundleName } from '../package.json'
 import { withModeView } from '../../Alcor/packages/alcor-plugin-info/src/mode-view.jsx'
 import { Notice } from '../../Alcor/packages/alcor-plugin-info/src/notice.jsx'
 import noticeStyle from '../../Alcor/packages/alcor-plugin-info/src/notice.css'
@@ -144,7 +145,7 @@ export async function apply(ctx) {
   const AlcorView = withModeView(ctx, '@alcor/apple-sync', AlcorSettings)
   ctx.inject(['remote.dshAppleSettings'], scope => {
     scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
-      name: 'plugins.bundle.config', key: '@alcor/apple-sync',
+      name: 'plugins.bundle.config', key: bundleName,
       inject: () => ({ api: scope.remote.dshAppleSettings, sync: scope.get('remote.alcorAppleSync'), AlcorView }),
     }, Settings))
   })
