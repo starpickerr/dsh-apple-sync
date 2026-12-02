@@ -4,4 +4,4 @@
 
 仅支持 macOS。写入需逐次确认；启用 Alcor 后可按需开启双向同步。
 
-公共 npm 包名：`@starpickerr/dsh-apple-sync`。发布后，新用户可在 DSH「添加插件」输入此包名。已经安装 `@alcor/apple-sync` 的用户，在同一 DSH Profile 中先停用旧包（不用卸载），再添加新包。重启后可以在新包的「权限和设置」核对已有日历、清单与写入选择。
+公共 npm 包名：`@starpickerr/dsh-apple-sync`。新用户可在 DSH「添加插件」输入此包名。已经安装 `@alcor/apple-sync` 的用户，在同一 DSH Profile 中先停用旧包（不用卸载），再添加新包。重启后可以在新包的「权限和设置」核对已有日历、清单与写入选择。
