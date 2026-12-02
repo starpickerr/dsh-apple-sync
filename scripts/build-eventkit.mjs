@@ -38,7 +38,7 @@ if (process.platform === 'darwin') {
     await rm(destination, { recursive: true, force: true })
     await cp(app, destination, { recursive: true })
     const confirm = join(temporary, 'AlcorConfirm')
-    const confirmSource = fileURLToPath(new URL('../../Alcor/packages/alcor-secretary/native/Confirm.swift', import.meta.url))
+    const confirmSource = fileURLToPath(new URL('../../dsh-alcor-secretary/packages/dsh-alcor-secretary/native/Confirm.swift', import.meta.url))
     buildUniversal(confirm, [confirmSource])
     execFileSync('/usr/bin/codesign', ['--sign', '-', '--force', confirm], { stdio: 'inherit' })
     execFileSync('/usr/bin/codesign', ['--verify', '--strict', confirm])

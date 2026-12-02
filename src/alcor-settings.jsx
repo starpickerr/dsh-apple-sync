@@ -1,4 +1,4 @@
-import { Notice } from '../../Alcor/packages/alcor-plugin-info/src/notice.jsx'
+import { Notice } from '../../dsh-alcor-secretary/packages/dsh-alcor-plugin-information/src/notice.jsx'
 import React, { useEffect, useRef, useState } from 'react'
 import { Button, Modal, IconCheckOutlineRegular, IconChecklistOutlineRegular, IconClockOutlineRegular, IconWarningOutlineRegular, IconChevronRightOutlineRegular, IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import { connectionStatus, formatSyncTime, reviewItems, resolutionRequest, deletionPhaseLabel, canRestoreLocalItem, boundConflictPending, syncSource, reviewAction, needsDecision, syncStatusLabel } from './presentation.js'
