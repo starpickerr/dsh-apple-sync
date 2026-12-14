@@ -1,6 +1,6 @@
 {
   "name": "@starpickerr/dsh-apple-sync",
-  "version": "0.2.13",
+  "version": "0.2.14",
   "description": "Apple 日历与提醒事项：在 DSH 对话中查询和操作，可选连接 Alcor 同步。",
   "type": "module",
   "publishConfig": {
@@ -62,7 +62,7 @@
   },
   "engines": {
     "node": ">=24.9.0",
-    "dsh": "0.2.2-rc.5"
+    "dsh": "0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/cordis": {
